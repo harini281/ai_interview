@@ -12,3 +12,10 @@ dist/
 
 # Copied from node_modules by web/copy-vad.mjs
 web/public/vad/
+
+# My voice recordings: never upload them
+evals/hidden_mistakes/recordings/
+*.wav
+
+# CVs: never upload them
+*.pdf

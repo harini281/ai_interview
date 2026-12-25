@@ -46,6 +46,13 @@ The tests use a fake AI, so they need no key or microphone.
 .venv\Scripts\python -m pytest
 ```
 
+The page has a small test too. It needs Node.js 22.18 or newer.
+
+```powershell
+cd web
+npm test
+```
+
 ## How it works
 
 Before the call you can add your CV as a PDF and a job advert. The server removes emails, phone numbers and links, and the AI turns the rest into short notes. The interviewer uses these notes to ask about your real projects.

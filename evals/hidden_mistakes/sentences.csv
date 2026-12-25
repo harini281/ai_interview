@@ -1,0 +1,21 @@
+id,type,wrong,correct,wrong_part,correct_part
+1,article,I built model to predict floods.,I built a model to predict floods.,built model,built a model
+2,article,I am student in my final year.,I am a student in my final year.,am student,am a student
+3,article,I want to join company that builds AI tools.,I want to join a company that builds AI tools.,join company,join a company
+4,article,We solved problem together as a team.,We solved the problem together as a team.,solved problem,solved the problem
+5,verb ending,I am study computer science.,I am studying computer science.,am study,am studying
+6,verb ending,My friend help me with testing.,My friend helps me with testing.,friend help me,friend helps me
+7,verb ending,My teacher give me useful feedback.,My teacher gives me useful feedback.,teacher give me,teacher gives me
+8,verb ending,I enjoy solve hard problems.,I enjoy solving hard problems.,enjoy solve,enjoy solving
+9,tense,Last year I go to a tech conference.,Last year I went to a tech conference.,I go,I went
+10,tense,Yesterday I speak with my manager.,Yesterday I spoke with my manager.,I speak,I spoke
+11,tense,I work there since January.,I have worked there since January.,I work there,I have worked there
+12,tense,In my last project I write all the tests.,In my last project I wrote all the tests.,I write,I wrote
+13,preposition,I am good in mathematics.,I am good at mathematics.,good in,good at
+14,preposition,I am interested on machine learning.,I am interested in machine learning.,interested on,interested in
+15,preposition,I was responsible of the testing.,I was responsible for the testing.,responsible of,responsible for
+16,preposition,The result depends of the data.,The result depends on the data.,depends of,depends on
+17,word order,I like very much programming.,I like programming very much.,like very much programming,like programming very much
+18,word order,Can you tell me what is the next step?,Can you tell me what the next step is?,what is the next step,what the next step is
+19,word order,I every day read articles about AI.,I read articles about AI every day.,I every day read,I read articles about AI every day
+20,word order,I finished a project big at university.,I finished a big project at university.,project big,big project

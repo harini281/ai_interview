@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "node copy-vad.mjs && vite",
-    "build": "node copy-vad.mjs && tsc --noEmit && vite build"
+    "build": "node copy-vad.mjs && tsc --noEmit && vite build",
+    "test": "node --test"
   },
   "dependencies": {
     "@ricky0123/vad-react": "0.0.37",
