@@ -1,12 +1,14 @@
-// Maya's voice. First choice: a human voice from our server. Backup: the browser's own voice.
+// The interviewer's voice. First choice: a human voice from our server. Backup: the browser's own voice.
 import { getVoice } from "./api";
+import type { PersonId } from "./people";
 
 const MAX_CHARACTERS = 200; // the server accepts this much text at a time
 const synth: SpeechSynthesis | undefined = window.speechSynthesis;
 synth?.getVoices(); // Some browsers load voices slowly, so ask for them early.
 
 let context: AudioContext | null = null;
-let humanVoice = true; // false after a failure, so Maya does not change voices in every sentence
+let humanVoice = true; // false after a failure, so nobody changes voice in every sentence
+let person: PersonId = "maya";
 const made = new Map<string, Promise<AudioBuffer>>(); // Repeat must not use the Groq limit again
 
 function audioContext(): AudioContext {
@@ -27,7 +29,7 @@ export function splitText(text: string): string[] {
     }
     const last = parts[parts.length - 1];
     // Every part is one Groq request, so join short sentences. The first part stays short, so
-    // Maya starts quickly, but "Hi there!" alone is not worth a request.
+    // the voice starts quickly, but "Hi there!" alone is not worth a request.
     const room = parts.length > 1 || (last && last.length < 40) ? MAX_CHARACTERS : 0;
     if (last && last.length + rest.length < room) {
       parts[parts.length - 1] = `${last} ${rest}`;
@@ -37,17 +39,19 @@ export function splitText(text: string): string[] {
 }
 
 function makeVoice(part: string): Promise<AudioBuffer> {
-  let audio = made.get(part);
+  const key = `${person}: ${part}`;
+  let audio = made.get(key);
   if (!audio) {
-    audio = getVoice(part).then((data) => audioContext().decodeAudioData(data));
-    audio.catch(() => made.delete(part));
-    made.set(part, audio);
+    audio = getVoice(part, person).then((data) => audioContext().decodeAudioData(data));
+    audio.catch(() => made.delete(key));
+    made.set(key, audio);
   }
   return audio;
 }
 
-/** Call this from a click. With text, it also makes that voice early, so Maya starts at once. */
-export async function prepareVoice(text?: string): Promise<void> {
+/** Call this from a click. With text, it also makes that voice early, so the call starts at once. */
+export async function prepareVoice(who: PersonId, text?: string): Promise<void> {
+  person = who;
   if (!text) {
     humanVoice = true; // a new call may try the human voice again
     audioContext().resume().catch(() => {});
@@ -141,7 +145,10 @@ async function playAudio(
 function pickVoice(): SpeechSynthesisVoice | null {
   const english = synth!.getVoices().filter((voice) => voice.lang.startsWith("en"));
   // Prefer a voice on this computer. Others send the text to an online service.
-  return english.find((voice) => voice.localService) ?? english[0] ?? null;
+  const local = english.filter((voice) => voice.localService);
+  const voices = local.length ? local : english;
+  const wanted = person === "arun" ? /\b(david|mark|guy|ryan|james|george|male)\b/i : /\b(zira|jenny|aria|hazel|susan|samantha|female)\b/i;
+  return voices.find((voice) => wanted.test(voice.name)) ?? voices[0] ?? null;
 }
 
 function speakWithBrowser(text: string, onEnd: (worked: boolean) => void): () => void {

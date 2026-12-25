@@ -28,9 +28,45 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Waiting room */
 .lobby { min-height: 100dvh; max-width: 1120px; margin: auto; padding: 32px 20px; display: grid; grid-template-columns: 3fr 2fr; gap: 40px; align-items: center; }
-.lobby section { display: grid; gap: 16px; }
+.lobby > section { display: grid; gap: 16px; }
 .preview .self { aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; background: var(--panel); }
 .camera-switch { justify-self: center; display: flex; gap: 10px; align-items: center; }
+
+.people { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding: 0; border: 0; }
+.people legend { padding: 0 0 6px; font-weight: 700; }
+.people label { position: relative; justify-items: center; gap: 2px; padding: 12px; border: 2px solid var(--line); border-radius: 14px; cursor: pointer; }
+.people .chosen { border-color: var(--glow); background: var(--panel); }
+.people input { position: absolute; opacity: 0; }
+.people label:has(:focus-visible) { outline: 3px solid var(--glow); outline-offset: 2px; }
+.people small { color: var(--mute); font-weight: 400; font-size: 14px; }
+.portrait { position: relative; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; background: var(--teal); }
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.35); transform-origin: 50% 35%; }
+
+/* Scores and progress */
+.lobby > .progress { grid-column: 1 / -1; padding-top: 28px; border-top: 1px solid var(--line); align-self: start; justify-items: start; }
+.progress h2 { font-size: 28px; line-height: 1.2; }
+.history { width: 100%; display: flex; gap: 12px; align-items: flex-end; border-bottom: 2px solid var(--line); }
+.history div { flex: 1; max-width: 72px; height: 210px; display: flex; flex-direction: column; justify-content: flex-end; text-align: center; font-size: 14px; }
+.history i { flex: none; background: #2f8ea3; border-radius: 6px 6px 0 0; }
+.history div:last-child i { background: var(--hot); }
+.history span { color: var(--mute); white-space: nowrap; }
+.skills { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; }
+.skills div { display: grid; }
+.skills strong { font-size: 32px; line-height: 1.1; }
+.past { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.past > span { flex: 1 1 200px; }
+.report { display: grid; gap: 18px; width: 100%; }
+.score { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: baseline; }
+.score strong { font-size: 64px; line-height: 1; color: var(--glow); }
+.score p { grid-column: 1 / -1; font-size: 18px; }
+.bars { display: grid; gap: 8px; }
+.bars div { display: grid; grid-template-columns: 100px 1fr 48px; gap: 12px; align-items: center; }
+.bars i { height: 16px; border-radius: 8px; background: #24404a; overflow: hidden; }
+.bars b { display: block; height: 100%; background: var(--glow); }
+.fix { padding-top: 12px; border-top: 1px solid var(--line); }
+.note { display: grid; gap: 8px; padding: 18px; border-radius: 14px; background: var(--panel); }
+.note h3, .progress h3 { margin: 0; font-size: 17px; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* Your own video */
 .self video { display: block; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
@@ -44,7 +80,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .clock { margin-left: auto; font-variant-numeric: tabular-nums; }
 .room { display: flex; gap: 12px; }
 .stage { position: relative; flex: 1; overflow: hidden; border-radius: 18px; background: var(--teal); }
-.maya-video, .maya-video svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.face, .face svg, .face img, .face canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stage .self { position: absolute; right: 16px; top: 16px; width: clamp(120px, 24%, 280px); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 14px; background: #1b3138; box-shadow: 0 0 0 2px #0b171c; }
 .stage .self.talking { box-shadow: 0 0 0 4px var(--glow); }
 .name { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 8px; background: #0b171ccc; font-size: 14px; font-weight: 700; }
@@ -74,18 +110,21 @@ aside textarea { background: var(--bg); }
 .ended { max-width: 720px; margin: auto; padding: 48px 20px; display: grid; gap: 16px; }
 .ended .join { justify-self: start; }
 
-/* Maya's movements */
+.face img, .face canvas { object-fit: cover; object-position: 50% 30%; }
+.face canvas { opacity: 0; }
+
+/* Movements of the drawn interviewer */
 .head { transform-box: fill-box; transform-origin: 50% 90%; }
 .eyes, .mouth { transform-box: fill-box; transform-origin: center; }
 .eyes { animation: blink 5s infinite; }
 .gaze { transition: transform 0.4s; }
 .mouth { opacity: 0; transform: scaleY(0.2); }
-.speaking .smile { opacity: 0; }
-.speaking .mouth { opacity: 1; animation: talk 0.17s infinite alternate; }
-.speaking.voiced .mouth { animation: none; transform: scaleY(var(--mouth, 0.12)); }
-.speaking .head { animation: sway 2.8s infinite alternate ease-in-out; }
-.listening .head { animation: nod 4.5s infinite; }
-.thinking .gaze { transform: translate(7px, -6px); }
+.stage.speaking .smile { opacity: 0; }
+.stage.speaking .mouth { opacity: 1; animation: talk 0.17s infinite alternate; }
+.stage.speaking .voiced .mouth { animation: none; transform: scaleY(var(--mouth, 0.12)); }
+.stage.speaking .head { animation: sway 2.8s infinite alternate ease-in-out; }
+.stage.listening .head { animation: nod 4.5s infinite; }
+.stage.thinking .gaze { transform: translate(7px, -6px); }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
 @keyframes talk { 40% { transform: scaleY(0.55); } to { transform: scaleY(1); } }
 @keyframes sway { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg) translateY(2px); } }

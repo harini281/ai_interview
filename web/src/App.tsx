@@ -1,9 +1,13 @@
 import { type FormEvent, useState } from "react";
 import { getTurn, type Setup, type Turn } from "./api";
 import Call from "./Call";
+import Drawing from "./Drawing";
 import Icon from "./Icon";
 import SelfView from "./SelfView";
 import { prepareVoice } from "./speak";
+import { PEOPLE, type PersonId } from "./people";
+import Practice from "./Practice";
+import Progress from "./Progress";
 import { useCamera } from "./useCamera";
 
 const TYPES = [
@@ -13,8 +17,11 @@ const TYPES = [
   "Everyday English conversation",
 ];
 
+const noLips = { current: null };
+
 export default function App() {
   const [setup, setSetup] = useState<Setup>({
+    interviewer: "maya",
     interview_type: TYPES[0],
     about: "",
     total_questions: 5,
@@ -23,18 +30,20 @@ export default function App() {
   const [greeting, setGreeting] = useState<Turn | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [practising, setPractising] = useState(false);
   const camera = useCamera();
+  const name = PEOPLE[setup.interviewer].name;
 
   async function join(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
-    prepareVoice(); // browsers allow sound only after a click
+    prepareVoice(setup.interviewer); // browsers allow sound only after a click
     try {
-      // Show "Calling Maya" for a moment, even when the server answers at once.
+      // Show "Calling..." for a moment, even when the server answers at once.
       const [turn] = await Promise.all([
         getTurn(setup, []).then(async (greeting) => {
-          await prepareVoice(greeting.reply);
+          await prepareVoice(setup.interviewer, greeting.reply);
           return greeting;
         }),
         new Promise((done) => setTimeout(done, 1500)),
@@ -46,6 +55,8 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  if (practising) return <Practice onLeave={() => setPractising(false)} />;
 
   if (greeting) {
     return (
@@ -76,8 +87,26 @@ export default function App() {
       </section>
       <section>
         <h1>Ready for your interview?</h1>
-        <p className="lead">Maya is waiting to meet you.</p>
+        <p className="lead">{name} is waiting to meet you.</p>
         <form onSubmit={join}>
+          <fieldset className="people">
+            <legend>Your interviewer</legend>
+            {(Object.keys(PEOPLE) as PersonId[]).map((id) => (
+              <label key={id} className={setup.interviewer === id ? "chosen" : ""}>
+                <input
+                  type="radio"
+                  name="interviewer"
+                  checked={setup.interviewer === id}
+                  onChange={() => setSetup({ ...setup, interviewer: id })}
+                />
+                <span className="portrait">
+                  {PEOPLE[id].photo ? <img src={PEOPLE[id].photo!.src} alt="" /> : <Drawing mood="idle" lips={noLips} />}
+                </span>
+                {PEOPLE[id].name}
+                <small>{PEOPLE[id].about}</small>
+              </label>
+            ))}
+          </fieldset>
           <label>
             Interview type
             <select
@@ -113,15 +142,16 @@ export default function App() {
             />
           </label>
           <p className="privacy">
-            Your microphone starts after Maya's greeting. When you speak, the audio is sent to Groq to
+            Your microphone starts after the greeting. When you speak, the audio is sent to Groq to
             become text. This app does not save recordings. Your video stays on this page and is
             never sent. To keep the microphone off, press Type
-            while Maya is greeting you.
+            during the greeting. Your scores are saved only in this browser.
           </p>
-          <button className="join" disabled={busy}>{busy ? "Calling Maya..." : "Join call"}</button>
+          <button className="join" disabled={busy}>{busy ? `Calling ${name}...` : "Join call"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
+      <Progress onPractise={() => setPractising(true)} />
     </main>
   );
 }

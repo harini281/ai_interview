@@ -1,9 +1,21 @@
+import type { PersonId } from "./people";
+
+// The role "maya" means the interviewer, also when it is Arun.
 export type Message = { role: "maya" | "candidate"; text: string };
 
 export type Setup = {
+  interviewer: PersonId;
   interview_type: string;
   about: string;
   total_questions: number;
+};
+
+export type Report = {
+  summary: string;
+  scores: { grammar: number; vocabulary: number; clarity: number; answers: number };
+  fixes: { said: string; better: string; why: string }[];
+  stronger: { question: string; answer: string };
+  exercise: string;
 };
 
 export type Turn = {
@@ -45,6 +57,10 @@ export async function transcribe(audio: Blob): Promise<string> {
   return text;
 }
 
-export async function getVoice(text: string): Promise<ArrayBuffer> {
-  return (await request("/speak", "application/json", JSON.stringify({ text }))).arrayBuffer();
+export function getReport({ interview_type, about }: Setup, messages: Message[]): Promise<Report> {
+  return post("/report", "application/json", JSON.stringify({ interview_type, about, messages }));
+}
+
+export async function getVoice(text: string, interviewer: PersonId): Promise<ArrayBuffer> {
+  return (await request("/speak", "application/json", JSON.stringify({ text, interviewer }))).arrayBuffer();
 }

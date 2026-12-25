@@ -1,8 +1,8 @@
 # AI interview coach
 
-Practise job interviews in English with Maya, an AI interviewer.
+Practise job interviews in English with Maya or Arun, two AI interviewers.
 
-**Status:** step 2 of 7. A full interview works like a video call, by voice or typing, from greeting to goodbye.
+**Status:** step 3 of 7. A full interview works like a video call, by voice or typing. After the call you get a score, corrections and practice, and you can follow your progress.
 
 ## Run it
 
@@ -53,17 +53,23 @@ The tests use a fake AI, so they need no key or microphone.
 3. The browser sends the whole conversation to `/turn`. The server keeps no memory. Python counts the real answers and chooses Maya's next job, and the AI model only writes the words.
 4. `/speak` turns Maya's reply into a human voice with Orpheus on Groq, and her lips follow the sound. If that fails, the browser's own voice is used. The microphone is silent until she finishes.
 
+5. After the call, `/report` scores grammar, vocabulary, clarity and answers. Python checks the AI's JSON, tries once more if it is broken, and removes every correction whose quote you did not really say.
+
+The interviewer's face is a photo of an invented person, made with AI. A small WebGL shader bends the photo, so the lips follow the voice and the eyes blink. No video service is needed.
+
 Short messages such as "What do you mean?" do not count as answers. Maya explains the question again, up to 5 times. After that she asks you to answer as best you can.
 
 ## Privacy
 
 Your audio goes through the server to Groq to become text. The app keeps it in memory only and never saves it. An answer can be up to 2 minutes long.
 
-The camera is optional. Your video is only shown on your own screen. It is never recorded or sent, so Maya cannot see you.
+The camera is optional. Your video is only shown on your own screen. It is never recorded or sent, so the interviewer cannot see you. Your scores and mistakes are saved only in your browser.
 
 ## Known limits
 
 - Refreshing the page ends the interview.
+- The score comes from an AI, so small changes between two calls are normal. Look at the trend over several calls.
+- Speech to text may correct a mistake before the coach sees it. `evals/hidden_mistakes` is being built to measure this.
 - Repeat requests are found with English patterns, so an unusual wording can still count as an answer.
 - Groq's free limit for the human voice is small. After it is reached, Maya uses the browser's voice.
 - Use headphones if Maya's voice reaches your microphone.

@@ -3,8 +3,8 @@ import { defineConfig } from "vite";
 
 const server = "http://127.0.0.1:8000";
 
-// The page asks for /turn, /transcribe and /speak, and Vite passes them on to the Python server.
+// The page asks for /turn, /transcribe, /speak and /report, and Vite passes them on to the Python server.
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/turn": server, "/transcribe": server, "/speak": server } },
+  server: { proxy: { "/turn": server, "/transcribe": server, "/speak": server, "/report": server } },
 });

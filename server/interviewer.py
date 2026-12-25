@@ -1,4 +1,7 @@
-"""Maya's behaviour: what she should do next, and the prompt that tells her."""
+"""The interviewer's behaviour: what to do next, and the prompt that explains it.
+
+The candidate can choose Maya or Arun. In messages, the role "maya" always means the interviewer.
+"""
 
 from typing import Literal
 
@@ -16,10 +19,17 @@ MAX_REPEATS = 5  # Maya rephrases this many times. After that she kindly moves t
 # the greeting, one answer per question, and the repeat requests. That makes 28 messages.
 MAX_MESSAGES = 2 * (1 + MAX_QUESTIONS + MAX_REPEATS)
 
-GREETING = (
-    "Hi there! I'm Maya, your AI interviewer. It's nice to meet you. "
-    "How is your day going so far?"
-)
+Person = Literal["maya", "arun"]
+
+
+def greeting(person: Person) -> str:
+    return (
+        f"Hi there! I'm {person.capitalize()}, your AI interviewer. It's nice to meet you. "
+        "How is your day going so far?"
+    )
+
+
+GREETING = greeting("maya")
 
 
 class Message(BaseModel):
@@ -30,6 +40,7 @@ class Message(BaseModel):
 class TurnRequest(BaseModel):
     """The browser sends the whole conversation every time, because the server keeps no memory."""
 
+    interviewer: Person = "maya"
     interview_type: str = Field(min_length=1, max_length=100)
     about: str = Field(default="", max_length=1500)
     total_questions: int = Field(default=5, ge=1, le=MAX_QUESTIONS)
@@ -108,7 +119,7 @@ def too_many_repeats_reply(request: TurnRequest) -> str:
 
 def build_messages(request: TurnRequest) -> list[dict]:
     """Turn our conversation into the format the AI model expects."""
-    system = f"""You are Maya, a warm and professional AI interviewer on a live call.
+    system = f"""You are {request.interviewer.capitalize()}, a warm and professional AI interviewer on a live call.
 
 Interview type: {request.interview_type}
 About the candidate: {request.about or "not given"}

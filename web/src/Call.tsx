@@ -4,7 +4,9 @@ import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { getTurn, type Message, type Setup, transcribe, type Turn } from "./api";
 import Icon from "./Icon";
-import Maya, { type Mood } from "./Maya";
+import Interviewer from "./Interviewer";
+import { type Mood, PEOPLE } from "./people";
+import NewReport from "./ReportView";
 import SelfView from "./SelfView";
 import { speak } from "./speak";
 import { soundsUnfinished } from "./unfinished";
@@ -17,7 +19,7 @@ const THINKING_MS = 3000; // extra time when a sentence sounds unfinished
 type Line = Message & { extra?: boolean };
 
 // A recording that could not become text yet. "send" is false if it was cut off by a button.
-type Recording = { audio: Blob; send: boolean };
+type Recording = { audio: Blob; send: boolean; seconds: number };
 
 type Props = {
   setup: Setup;
@@ -57,7 +59,9 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   const recordings = useRef(Promise.resolve());
   const userTalking = useRef(false);
   const replying = useRef(false);
-  const mayaPicture = useRef<HTMLDivElement>(null);
+  const lips = useRef<number | null>(null);
+  const spoken = useRef({ words: 0, seconds: 0 });
+  const name = PEOPLE[setup.interviewer].name;
   const bottom = useRef<HTMLDivElement>(null);
 
   const over = ended || turn.done;
@@ -100,7 +104,11 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
       if (tooLong) setNotice("You reached the 2 minute limit, so I sent what you said so far.");
       const audio = new Blob([utils.encodeWAV(samples, 1, 16000, 1, 16)], { type: "audio/wav" });
       // If a button stopped the microphone, keep the words in the text box instead of sending.
-      const recording = { audio, send: listening || tooLong };
+      const recording = {
+        audio,
+        send: listening || tooLong,
+        seconds: Math.max(0, samples.length / 16000 - pauseSeconds), // without the quiet end
+      };
       // One after the other, so the words stay in the order you said them.
       recordings.current = recordings.current.then(() => handleRecording(recording));
     },
@@ -202,9 +210,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   }
 
   function moveLips(level: number | null) {
-    const picture = mayaPicture.current;
-    picture?.classList.toggle("voiced", level !== null);
-    if (level !== null) picture?.style.setProperty("--mouth", String(0.12 + level * 0.88));
+    lips.current = level;
   }
 
   function say(text: string) {
@@ -212,7 +218,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     setSpeaking(true);
     stopVoice.current = speak(text, (worked) => {
       setSpeaking(false);
-      if (!worked) setNotice("Maya's voice is not working. Please read her words here.");
+      if (!worked) setNotice("The voice is not working. Please read the words here.");
     }, moveLips);
   }
 
@@ -237,6 +243,8 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
       if (!draftNow.current) setNotice("I did not hear any words. Please try again.");
       return;
     }
+    spoken.current.words += text.split(/\s+/).length;
+    spoken.current.seconds += recording.seconds;
     // Join it with words that were saved earlier, for example before Mute.
     const answer = [draftNow.current.trim(), text].filter(Boolean).join(" ");
     setDraft(answer);
@@ -287,11 +295,11 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   }
 
   let status = "Getting the microphone ready";
-  if (speaking) status = "Maya is speaking";
-  else if (busy) status = "Maya is thinking";
+  if (speaking) status = `${name} is speaking`;
+  else if (busy) status = `${name} is thinking`;
   else if (muted) status = "You are muted";
   else if (typing) status = "Typing, microphone off";
-  else if (listening && vad.listening) status = waiting ? "Take your time" : "Maya is listening";
+  else if (listening && vad.listening) status = waiting ? "Take your time" : `${name} is listening`;
 
   let mood: Mood = "idle";
   if (speaking) mood = "speaking";
@@ -304,7 +312,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     <div className="transcript">
       {lines.map((line, i) => (
         <p key={i} className={line.role}>
-          <b>{line.role === "maya" ? "Maya" : "You"}</b>
+          <b>{line.role === "maya" ? name : "You"}</b>
           {line.text}
         </p>
       ))}
@@ -317,7 +325,14 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
       <main className="ended">
         <h1>{turn.done ? "Interview finished" : "You left the call"}</h1>
         <p className="lead">The call lasted {clock}.</p>
-        <button className="join" onClick={onLeave}>New interview</button>
+        <button className="join" onClick={onLeave}>Back to start</button>
+        {lines.some((line) => line.role === "candidate" && !line.extra) && (
+          <NewReport
+            setup={setup}
+            messages={lines.filter((line) => !line.extra).map(({ role, text }) => ({ role, text }))}
+            wordsPerMinute={spoken.current.seconds > 10 ? Math.round((spoken.current.words / spoken.current.seconds) * 60) : null}
+          />
+        )}
         <h2>Transcript</h2>
         {transcript}
       </main>
@@ -327,15 +342,15 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   return (
     <main className="meeting">
       <header>
-        <h1>Interview with Maya</h1>
+        <h1>Interview with {name}</h1>
         <span>{turn.question_number === 0 ? "Say hello" : `Question ${turn.question_number} of ${setup.total_questions}`}</span>
         <span className="clock">{clock}</span>
       </header>
 
       <div className="room">
-        <section className="stage" aria-label="Video call">
-          <Maya mood={mood} picture={mayaPicture} />
-          <span className="name">Maya, AI interviewer</span>
+        <section className={`stage ${mood}`} aria-label="Video call">
+          <Interviewer person={setup.interviewer} mood={mood} lips={lips} />
+          <span className="name">{name}, AI interviewer</span>
           <p className={`status ${mood}`} role="status">{status}</p>
 
           <div className={listening && vad.userSpeaking ? "self talking" : "self"}>
@@ -348,7 +363,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
 
           {captions && (
             <p className="caption" aria-live="polite">
-              {busy && draft ? <><b>You</b>{draft}</> : <><b>Maya</b>{lines[lines.length - 1].text}</>}
+              {busy && draft ? <><b>You</b>{draft}</> : <><b>{name}</b>{lines[lines.length - 1].text}</>}
             </p>
           )}
         </section>

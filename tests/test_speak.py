@@ -15,8 +15,8 @@ client = TestClient(app)
 def fake_voice(monkeypatch):
     spoken = []
 
-    def fake(text):
-        spoken.append(text)
+    def fake(text, voice):
+        spoken.append((text, voice))
         return b"RIFFsound"
 
     monkeypatch.setenv("GROQ_API_KEY", "test")
@@ -25,18 +25,19 @@ def fake_voice(monkeypatch):
 
 
 def fail_with(monkeypatch, error, status, text):
-    def fake(_):
+    def fake(*_):
         request = httpx.Request("POST", "http://test")
         raise error(text, response=httpx.Response(status, request=request), body=None)
 
     monkeypatch.setattr(speaker, "ask_orpheus", fake)
 
 
-def test_text_becomes_sound(fake_voice):
-    response = client.post("/speak", json={"text": "Hello"})
+@pytest.mark.parametrize("person, voice", [("maya", "hannah"), ("arun", "daniel")])
+def test_text_becomes_sound(fake_voice, person, voice):
+    response = client.post("/speak", json={"text": "Hello", "interviewer": person})
     assert (response.status_code, response.content) == (200, b"RIFFsound")
     assert response.headers["content-type"] == "audio/wav"
-    assert fake_voice == ["Hello"]
+    assert fake_voice == [("Hello", voice)]
 
 
 @pytest.mark.parametrize("text", ["", "x" * 201])

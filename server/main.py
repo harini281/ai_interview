@@ -1,4 +1,8 @@
-"""The web server. /turn returns Maya's reply, /speak her voice, and /transcribe your words as text."""
+"""The web server.
+
+/turn returns the interviewer's reply, /speak the voice, /transcribe your words as text,
+and /report the feedback after the call.
+"""
 
 import os
 from contextlib import contextmanager
@@ -9,8 +13,8 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from server import interviewer, speaker, transcriber
-from server.interviewer import GREETING, MAX_REPEATS, TurnRequest, TurnResponse
+from server import coach, interviewer, speaker, transcriber
+from server.interviewer import MAX_REPEATS, Person, TurnRequest, TurnResponse, greeting
 
 load_dotenv()
 
@@ -36,7 +40,7 @@ def clear_groq_errors():
 def turn(request: TurnRequest) -> TurnResponse:
     # An empty conversation means the call has just started. No AI call is needed.
     if not request.messages:
-        return TurnResponse(reply=GREETING, question_number=0, done=False)
+        return TurnResponse(reply=greeting(request.interviewer), question_number=0, done=False)
 
     question_number = min(request.answers, request.total_questions)
 
@@ -57,18 +61,30 @@ def turn(request: TurnRequest) -> TurnResponse:
     return TurnResponse(reply=reply, question_number=question_number, done=done)
 
 
+@app.post("/report")
+def report(request: coach.ReportRequest) -> coach.Report:
+    if coach.count_words(request.answers) < coach.MIN_WORDS:
+        raise HTTPException(400, "There were too few words for a fair score. Say a little more next time.")
+    with clear_groq_errors():
+        try:
+            return coach.make_report(request)
+        except coach.NoGoodReport:
+            raise HTTPException(502, "The coach sent a broken report. Try again.")
+
+
 class SpeakRequest(BaseModel):
     text: str = Field(min_length=1, max_length=speaker.MAX_CHARACTERS)
+    interviewer: Person = "maya"
 
 
 @app.post("/speak")
 def speak(request: SpeakRequest) -> Response:
     with clear_groq_errors():
         try:
-            audio = speaker.ask_orpheus(request.text)
+            audio = speaker.ask_orpheus(request.text, speaker.VOICES[request.interviewer])
         except groq.APIStatusError as error:
             if "terms" in str(error).lower():
-                raise HTTPException(503, "Accept the terms for Maya's voice once in the Groq console.")
+                raise HTTPException(503, "Accept the terms for the human voice once in the Groq console.")
             raise
     return Response(audio, media_type="audio/wav")
 
