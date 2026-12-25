@@ -1,9 +1,10 @@
 export type Mood = "speaking" | "listening" | "thinking" | "idle";
 
-/** Maya's picture. style.css moves her mouth, eyes and head for each mood. */
-export default function Maya({ mood }: { mood: Mood }) {
+type Props = { mood: Mood; picture: React.Ref<HTMLDivElement> };
+
+export default function Maya({ mood, picture }: Props) {
   return (
-    <div className={`maya-video ${mood}`}>
+    <div ref={picture} className={`maya-video ${mood}`}>
       <svg viewBox="-120 -20 840 420" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Illustrated interviewer">
 <rect x="-600" y="-300" width="1800" height="900" fill="#0b6478"/>
       <rect x="40" y="30" width="150" height="190" rx="6" fill="#8fd0dc"/>

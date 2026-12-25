@@ -3,6 +3,7 @@ import { getTurn, type Setup, type Turn } from "./api";
 import Call from "./Call";
 import Icon from "./Icon";
 import SelfView from "./SelfView";
+import { prepareVoice } from "./speak";
 import { useCamera } from "./useCamera";
 
 const TYPES = [
@@ -18,7 +19,7 @@ export default function App() {
     about: "",
     total_questions: 5,
   });
-  const [pauseSeconds, setPauseSeconds] = useState(2.5);
+  const [pauseSeconds, setPauseSeconds] = useState(1.5);
   const [greeting, setGreeting] = useState<Turn | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,10 +29,14 @@ export default function App() {
     event.preventDefault();
     setBusy(true);
     setError("");
+    prepareVoice(); // browsers allow sound only after a click
     try {
       // Show "Calling Maya" for a moment, even when the server answers at once.
       const [turn] = await Promise.all([
-        getTurn(setup, []),
+        getTurn(setup, []).then(async (greeting) => {
+          await prepareVoice(greeting.reply);
+          return greeting;
+        }),
         new Promise((done) => setTimeout(done, 1500)),
       ]);
       setGreeting(turn);
@@ -94,7 +99,7 @@ export default function App() {
           <label>
             Send my answer after I am quiet for
             <select value={pauseSeconds} onChange={(e) => setPauseSeconds(Number(e.target.value))}>
-              {[1.5, 2, 2.5, 3, 4, 5].map((n) => <option key={n} value={n}>{n} seconds</option>)}
+              {[1, 1.5, 2, 2.5, 3, 4, 5].map((n) => <option key={n} value={n}>{n} seconds</option>)}
             </select>
           </label>
           <label>

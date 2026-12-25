@@ -82,6 +82,7 @@ aside textarea { background: var(--bg); }
 .mouth { opacity: 0; transform: scaleY(0.2); }
 .speaking .smile { opacity: 0; }
 .speaking .mouth { opacity: 1; animation: talk 0.17s infinite alternate; }
+.speaking.voiced .mouth { animation: none; transform: scaleY(var(--mouth, 0.12)); }
 .speaking .head { animation: sway 2.8s infinite alternate ease-in-out; }
 .listening .head { animation: nod 4.5s infinite; }
 .thinking .gaze { transform: translate(7px, -6px); }

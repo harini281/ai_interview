@@ -7,9 +7,11 @@ import Icon from "./Icon";
 import Maya, { type Mood } from "./Maya";
 import SelfView from "./SelfView";
 import { speak } from "./speak";
+import { soundsUnfinished } from "./unfinished";
 import type { Camera } from "./useCamera";
 
 const LIMIT_MS = 120_000;
+const THINKING_MS = 3000; // extra time when a sentence sounds unfinished
 
 // "extra" lines are shown, but not sent to the server again.
 type Line = Message & { extra?: boolean };
@@ -28,13 +30,16 @@ type Props = {
 export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }: Props) {
   const [lines, setLines] = useState<Line[]>([{ role: "maya", text: greeting.reply }]);
   const [turn, setTurn] = useState(greeting);
-  const [draft, setDraft] = useState("");
+  const [draft, showDraft] = useState("");
+  const draftNow = useRef(""); // the same words, for code that runs later
   const [failed, setFailed] = useState<Recording | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   const [speaking, setSpeaking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [waiting, setWaiting] = useState(false); // the last sentence sounded unfinished
   const [muted, setMuted] = useState(false);
   const [typing, setTyping] = useState(false);
   const [tooLong, setTooLong] = useState(false);
@@ -49,6 +54,10 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   const stopVoice = useRef(() => {});
   const limitTimer = useRef(0);
   const micQueue = useRef(Promise.resolve());
+  const recordings = useRef(Promise.resolve());
+  const userTalking = useRef(false);
+  const replying = useRef(false);
+  const mayaPicture = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   const over = ended || turn.done;
@@ -73,22 +82,27 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     },
     pauseStream: async (s) => s.getTracks().forEach((track) => (track.enabled = false)),
     onSpeechStart: () => {
+      userTalking.current = true;
       setNotice("");
       clearTimeout(limitTimer.current);
       limitTimer.current = window.setTimeout(() => setTooLong(true), LIMIT_MS);
     },
     onVADMisfire: () => {
+      userTalking.current = false;
       clearTimeout(limitTimer.current);
       setTooLong(false);
     },
     onSpeechEnd: (samples) => {
+      userTalking.current = false;
       clearTimeout(limitTimer.current);
       setTooLong(false);
       if (left.current) return;
       if (tooLong) setNotice("You reached the 2 minute limit, so I sent what you said so far.");
       const audio = new Blob([utils.encodeWAV(samples, 1, 16000, 1, 16)], { type: "audio/wav" });
       // If a button stopped the microphone, keep the words in the text box instead of sending.
-      handleRecording({ audio, send: listening || tooLong });
+      const recording = { audio, send: listening || tooLong };
+      // One after the other, so the words stay in the order you said them.
+      recordings.current = recordings.current.then(() => handleRecording(recording));
     },
   });
 
@@ -113,6 +127,13 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
         typeInstead("The microphone could not start. You can type your answers.");
       });
   }, [listening]);
+
+  // Your sentence sounded unfinished, so give you time. If you stay quiet, send it.
+  useEffect(() => {
+    if (!waiting || !listening || transcribing || vad.userSpeaking) return;
+    const timer = setTimeout(() => sendAnswer(draftNow.current), THINKING_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, listening, transcribing, vad.userSpeaking]);
 
   useEffect(() => {
     if (vad.errored) typeInstead("Speech detection could not load. You can type your answers.");
@@ -175,17 +196,28 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     setError(reason);
   }
 
+  function setDraft(text: string) {
+    draftNow.current = text;
+    showDraft(text);
+  }
+
+  function moveLips(level: number | null) {
+    const picture = mayaPicture.current;
+    picture?.classList.toggle("voiced", level !== null);
+    if (level !== null) picture?.style.setProperty("--mouth", String(0.12 + level * 0.88));
+  }
+
   function say(text: string) {
     stopVoice.current();
     setSpeaking(true);
     stopVoice.current = speak(text, (worked) => {
       setSpeaking(false);
       if (!worked) setNotice("Maya's voice is not working. Please read her words here.");
-    });
+    }, moveLips);
   }
 
   async function handleRecording(recording: Recording) {
-    setBusy(true);
+    setTranscribing(true);
     setError("");
     let text: string;
     try {
@@ -193,25 +225,31 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     } catch (e) {
       if (left.current) return;
       setFailed(recording);
-      setBusy(false);
+      setTranscribing(false);
       typeInstead(`${(e as Error).message} Your recording is still here. Try it again, or type your answer.`);
       return;
     }
-    if (left.current) return;
+    // A last sound may arrive after the answer was sent. It must not join the next answer.
+    if (left.current || replying.current) return;
+    setTranscribing(false);
     setFailed(null);
-    // Join it with words that were saved earlier, for example before Mute.
-    const answer = [draft.trim(), text].filter(Boolean).join(" ");
-    if (text && recording.send) {
-      if (failed) setTyping(false); // the retry worked, so go back to the microphone
-      await sendAnswer(answer);
+    if (!text) {
+      if (!draftNow.current) setNotice("I did not hear any words. Please try again.");
       return;
     }
-    if (!text) setNotice("I did not hear any words. Please try again.");
+    // Join it with words that were saved earlier, for example before Mute.
+    const answer = [draftNow.current.trim(), text].filter(Boolean).join(" ");
     setDraft(answer);
-    setBusy(false);
+    if (!recording.send) return;
+    if (failed) setTyping(false); // the retry worked, so go back to the microphone
+    if (userTalking.current || soundsUnfinished(answer)) setWaiting(true);
+    else await sendAnswer(answer);
   }
 
   async function sendAnswer(text: string) {
+    if (replying.current) return;
+    replying.current = true;
+    setWaiting(false);
     setBusy(true);
     setError("");
     setDraft(text); // It stays here until Maya has replied, so a failed answer is not lost.
@@ -229,6 +267,8 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
     } catch (e) {
       typeInstead(`${(e as Error).message} Your answer is saved below.`);
     }
+    replying.current = false;
+    setTranscribing(false);
     if (!left.current) setBusy(false);
   }
 
@@ -251,12 +291,12 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
   else if (busy) status = "Maya is thinking";
   else if (muted) status = "You are muted";
   else if (typing) status = "Typing, microphone off";
-  else if (listening && vad.listening) status = "Maya is listening";
+  else if (listening && vad.listening) status = waiting ? "Take your time" : "Maya is listening";
 
   let mood: Mood = "idle";
   if (speaking) mood = "speaking";
   else if (busy) mood = "thinking";
-  else if (status === "Maya is listening") mood = "listening";
+  else if (listening) mood = "listening";
 
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -294,7 +334,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
 
       <div className="room">
         <section className="stage" aria-label="Video call">
-          <Maya mood={mood} />
+          <Maya mood={mood} picture={mayaPicture} />
           <span className="name">Maya, AI interviewer</span>
           <p className={`status ${mood}`} role="status">{status}</p>
 
@@ -327,7 +367,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
                   onChange={(e) => setDraft(e.target.value)}
                 />
               </label>
-              <button className="join" disabled={busy || !draft.trim()}>Send answer</button>
+              <button className="join" disabled={busy || transcribing || !draft.trim()}>Send answer</button>
             </form>
           </aside>
         )}
@@ -339,7 +379,7 @@ export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }:
         {error && <p role="alert">{error}</p>}
         {!typing && draft && !busy && <p>Your words so far: {draft}</p>}
         {failed && (
-          <button disabled={busy} onClick={() => handleRecording(failed)}>Try recording again</button>
+          <button disabled={busy || transcribing} onClick={() => handleRecording(failed)}>Try recording again</button>
         )}
       </div>
 

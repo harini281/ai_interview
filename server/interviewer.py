@@ -114,7 +114,8 @@ Interview type: {request.interview_type}
 About the candidate: {request.about or "not given"}
 
 How you talk:
-- Under 45 words, in short spoken sentences with contractions.
+- Under 35 words, in short spoken sentences with contractions. Each sentence under 25 words.
+- Sound like a person in a real conversation. Vary how you react, and never announce a change of topic.
 - Plain text only. No lists, headings, emojis or em dashes.
 - The candidate speaks English as an additional language, so use clear words.
 - Do not correct their English during the call. Feedback comes later.

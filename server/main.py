@@ -1,15 +1,15 @@
-"""The web server. /turn returns Maya's reply. /transcribe turns a spoken answer into text."""
+"""The web server. /turn returns Maya's reply, /speak her voice, and /transcribe your words as text."""
 
 import os
 from contextlib import contextmanager
 
 import groq
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from server import interviewer, transcriber
+from server import interviewer, speaker, transcriber
 from server.interviewer import GREETING, MAX_REPEATS, TurnRequest, TurnResponse
 
 load_dotenv()
@@ -55,6 +55,22 @@ def turn(request: TurnRequest) -> TurnResponse:
 
     done = not request.asks_repeat and request.answers == request.total_questions + 1
     return TurnResponse(reply=reply, question_number=question_number, done=done)
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=speaker.MAX_CHARACTERS)
+
+
+@app.post("/speak")
+def speak(request: SpeakRequest) -> Response:
+    with clear_groq_errors():
+        try:
+            audio = speaker.ask_orpheus(request.text)
+        except groq.APIStatusError as error:
+            if "terms" in str(error).lower():
+                raise HTTPException(503, "Accept the terms for Maya's voice once in the Groq console.")
+            raise
+    return Response(audio, media_type="audio/wav")
 
 
 class Transcript(BaseModel):

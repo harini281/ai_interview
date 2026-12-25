@@ -48,10 +48,10 @@ The tests use a fake AI, so they need no key or microphone.
 
 ## How it works
 
-1. The browser detects when you start and stop speaking, with [vad-react](https://github.com/ricky0123/vad). After 2.5 seconds of quiet it sends your answer. You can change this time before the call.
+1. The browser detects when you start and stop speaking, with [vad-react](https://github.com/ricky0123/vad). After 1.5 seconds of quiet it sends your answer. You can change this time before the call. If your sentence sounds unfinished, for example it ends with "because", Maya waits longer.
 2. `/transcribe` turns the audio into text with Whisper on Groq.
 3. The browser sends the whole conversation to `/turn`. The server keeps no memory. Python counts the real answers and chooses Maya's next job, and the AI model only writes the words.
-4. The browser reads Maya's reply aloud. The microphone is silent until she finishes.
+4. `/speak` turns Maya's reply into a human voice with Orpheus on Groq, and her lips follow the sound. If that fails, the browser's own voice is used. The microphone is silent until she finishes.
 
 Short messages such as "What do you mean?" do not count as answers. Maya explains the question again, up to 5 times. After that she asks you to answer as best you can.
 
@@ -65,5 +65,5 @@ The camera is optional. Your video is only shown on your own screen. It is never
 
 - Refreshing the page ends the interview.
 - Repeat requests are found with English patterns, so an unusual wording can still count as an answer.
-- Maya's voice depends on your browser and computer.
+- Groq's free limit for the human voice is small. After it is reached, Maya uses the browser's voice.
 - Use headphones if Maya's voice reaches your microphone.
