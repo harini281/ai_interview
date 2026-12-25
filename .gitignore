@@ -1,0 +1,14 @@
+# Secrets: never upload the real key
+.env
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Web
+node_modules/
+dist/
+
+# Copied from node_modules by web/copy-vad.mjs
+web/public/vad/

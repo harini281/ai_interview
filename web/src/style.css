@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #071d25);
+  --ink: light-dark(#10272f, #e9f5f7);
+  --soft: light-dark(#e2f2f5, #0f303b);
+  --line: light-dark(#8fb0b9, #40636e);
+  --teal: #0b6478;
+  --hot: #c93a1e;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Figtree, system-ui, sans-serif; }
+main { max-width: 720px; margin: auto; padding: 24px 16px 48px; display: grid; gap: 20px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.1; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+form, label { display: grid; gap: 8px; }
+form { gap: 16px; }
+label { font-weight: 700; }
+select, textarea, button { font: inherit; min-height: 44px; border-radius: 10px; }
+select, textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); background: var(--bg); color: inherit; }
+button { justify-self: start; padding: 8px 24px; border: 0; border-radius: 999px; background: var(--hot); color: #fff; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+:focus-visible { outline: 3px solid var(--line); outline-offset: 2px; }
+.chat { display: grid; gap: 12px; }
+.chat p { margin: 0; padding: 12px 16px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat b { display: block; font-size: 14px; }
+.maya { background: var(--soft); justify-self: start; }
+.candidate { background: var(--teal); color: #fff; justify-self: end; }
+.error { margin: 0; font-weight: 700; color: light-dark(#b8321a, #ff9880); }
+.privacy { margin: 0; padding: 12px 16px; border-radius: 14px; background: var(--soft); }
+.status, .notice { margin: 0; }
+.status { font-weight: 700; }
+.status::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: var(--line); }
+.status.on::before { background: light-dark(#1d8a4b, #4fd08a); }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.controls button { background: var(--teal); }
+.controls .end { background: var(--hot); }

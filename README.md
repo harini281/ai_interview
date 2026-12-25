@@ -1,0 +1,67 @@
+# AI interview coach
+
+Practise job interviews in English with Maya, an AI interviewer.
+
+**Status:** step 2 of 7. You can speak or type a whole interview, from greeting to goodbye.
+
+## Run it
+
+You need Python 3.11 or newer, Node.js 22 or newer, and a free key from [Groq](https://console.groq.com/keys).
+
+**1. Add your key.** Copy `.env.example`, name the copy `.env`, and paste your key after `GROQ_API_KEY=`.
+
+**2. Start the server** in the main project folder.
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn server.main:app --reload
+```
+
+Mac or Linux:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m uvicorn server.main:app --reload
+```
+
+**3. Start the web page** in a second terminal.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Open the address it shows, usually http://localhost:5173. Allow the microphone when the browser asks.
+
+## Test it
+
+The tests use a fake AI, so they need no key or microphone.
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+## How it works
+
+1. The browser detects when you start and stop speaking, with [vad-react](https://github.com/ricky0123/vad). After 2.5 seconds of quiet it sends your answer. You can change this time before the call.
+2. `/transcribe` turns the audio into text with Whisper on Groq.
+3. The browser sends the whole conversation to `/turn`. The server keeps no memory. Python counts the real answers and chooses Maya's next job, and the AI model only writes the words.
+4. The browser reads Maya's reply aloud. The microphone is silent until she finishes.
+
+Short messages such as "What do you mean?" do not count as answers. Maya explains the question again, up to 5 times. After that she asks you to answer as best you can.
+
+## Privacy
+
+Your audio goes through the server to Groq to become text. The app keeps it in memory only and never saves it. An answer can be up to 2 minutes long.
+
+## Known limits
+
+- Refreshing the page ends the interview.
+- Repeat requests are found with English patterns, so an unusual wording can still count as an answer.
+- Maya's voice depends on your browser and computer.
+- Use headphones if Maya's voice reaches your microphone.
