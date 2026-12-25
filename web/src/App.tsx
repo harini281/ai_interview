@@ -1,13 +1,15 @@
 import { type FormEvent, useState } from "react";
-import { getTurn, type Setup, type Turn } from "./api";
+import { getPlan, getTurn, type Setup, type Turn } from "./api";
 import Call from "./Call";
 import Drawing from "./Drawing";
 import Icon from "./Icon";
+import Notes, { type Material } from "./Notes";
 import SelfView from "./SelfView";
 import { prepareVoice } from "./speak";
 import { PEOPLE, type PersonId } from "./people";
 import Practice from "./Practice";
 import Progress from "./Progress";
+import { loadNotes, saveNotes } from "./store";
 import { useCamera } from "./useCamera";
 
 const TYPES = [
@@ -24,8 +26,11 @@ export default function App() {
     interviewer: "maya",
     interview_type: TYPES[0],
     about: "",
+    ...loadNotes(),
     total_questions: 5,
   });
+  const [material, setMaterial] = useState<Material>({ cv: "", job: "" });
+  const [preparing, setPreparing] = useState(false);
   const [pauseSeconds, setPauseSeconds] = useState(1.5);
   const [greeting, setGreeting] = useState<Turn | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,15 +39,37 @@ export default function App() {
   const camera = useCamera();
   const name = PEOPLE[setup.interviewer].name;
 
+  function setNotes(facts: string[], topics: string[]) {
+    saveNotes({ facts, topics });
+    setSetup((now) => ({ ...now, facts, topics }));
+  }
+
+  async function prepare(): Promise<Setup> {
+    if (`${material.cv} ${material.job}`.trim().split(/\s+/).length < 10) {
+      throw new Error("Add more of your CV or the job advert, or empty both boxes.");
+    }
+    setPreparing(true);
+    try {
+      const notes = await getPlan(setup.interview_type, material.cv.trim(), material.job.trim());
+      setNotes(notes.facts, notes.topics);
+      setMaterial({ cv: "", job: "" }); // the short notes are enough from now on
+      return { ...setup, ...notes };
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   async function join(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError("");
     prepareVoice(setup.interviewer); // browsers allow sound only after a click
     try {
+      // A CV or advert that is not prepared yet must not be forgotten.
+      const ready = material.cv.trim() || material.job.trim() ? await prepare() : setup;
       // Show "Calling..." for a moment, even when the server answers at once.
       const [turn] = await Promise.all([
-        getTurn(setup, []).then(async (greeting) => {
+        getTurn(ready, []).then(async (greeting) => {
           await prepareVoice(setup.interviewer, greeting.reply);
           return greeting;
         }),
@@ -141,13 +168,25 @@ export default function App() {
               onChange={(e) => setSetup({ ...setup, about: e.target.value })}
             />
           </label>
+          <Notes
+            material={material}
+            onMaterial={setMaterial}
+            facts={setup.facts}
+            topics={setup.topics}
+            onNotes={setNotes}
+            preparing={preparing}
+            onPrepare={() => {
+              setError("");
+              prepare().catch((e: Error) => setError(e.message));
+            }}
+          />
           <p className="privacy">
             Your microphone starts after the greeting. When you speak, the audio is sent to Groq to
             become text. This app does not save recordings. Your video stays on this page and is
             never sent. To keep the microphone off, press Type
             during the greeting. Your scores are saved only in this browser.
           </p>
-          <button className="join" disabled={busy}>{busy ? `Calling ${name}...` : "Join call"}</button>
+          <button className="join" disabled={busy || preparing}>{preparing ? "Preparing your questions..." : busy ? `Calling ${name}...` : "Join call"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
       </section>

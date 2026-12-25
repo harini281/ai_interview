@@ -7,6 +7,8 @@ export type Setup = {
   interviewer: PersonId;
   interview_type: string;
   about: string;
+  facts: string[]; // short notes from the CV and the job advert
+  topics: string[];
   total_questions: number;
 };
 
@@ -14,6 +16,7 @@ export type Report = {
   summary: string;
   scores: { grammar: number; vocabulary: number; clarity: number; answers: number };
   fixes: { said: string; better: string; why: string }[];
+  reviews?: { question: string; good: string; missing: string }[]; // older reports have none
   stronger: { question: string; answer: string };
   exercise: string;
 };
@@ -55,6 +58,18 @@ export function getTurn(setup: Setup, messages: Message[]): Promise<Turn> {
 export async function transcribe(audio: Blob): Promise<string> {
   const { text } = await post<{ text: string }>("/transcribe", "audio/wav", audio);
   return text;
+}
+
+export async function readCV(file: File): Promise<string> {
+  return (await post<{ text: string }>("/cv", "application/pdf", file)).text;
+}
+
+export function getPlan(
+  interview_type: string,
+  cv: string,
+  job: string,
+): Promise<{ facts: string[]; topics: string[] }> {
+  return post("/plan", "application/json", JSON.stringify({ interview_type, cv, job }));
 }
 
 export function getReport({ interview_type, about }: Setup, messages: Message[]): Promise<Report> {

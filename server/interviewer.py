@@ -3,7 +3,7 @@
 The candidate can choose Maya or Arun. In messages, the role "maya" always means the interviewer.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from groq import Groq
 from pydantic import BaseModel, Field, model_validator
@@ -20,6 +20,7 @@ MAX_REPEATS = 5  # Maya rephrases this many times. After that she kindly moves t
 MAX_MESSAGES = 2 * (1 + MAX_QUESTIONS + MAX_REPEATS)
 
 Person = Literal["maya", "arun"]
+Note = Annotated[str, Field(min_length=1, max_length=300)]  # one line from the interview plan
 
 
 def greeting(person: Person) -> str:
@@ -43,6 +44,8 @@ class TurnRequest(BaseModel):
     interviewer: Person = "maya"
     interview_type: str = Field(min_length=1, max_length=100)
     about: str = Field(default="", max_length=1500)
+    facts: list[Note] = Field(default_factory=list, max_length=8)  # from the CV
+    topics: list[Note] = Field(default_factory=list, max_length=8)  # from the CV and the job advert
     total_questions: int = Field(default=5, ge=1, le=MAX_QUESTIONS)
     messages: list[Message] = Field(default_factory=list, max_length=MAX_MESSAGES)
 
@@ -117,12 +120,27 @@ def too_many_repeats_reply(request: TurnRequest) -> str:
     return f"No problem. Just answer as best you can, even with a short idea. {request.messages[-2].text}"
 
 
+def notes(request: TurnRequest) -> str:
+    """The interviewer's private notes, made from the CV and the job advert before the call."""
+    text = ""
+    if request.facts:
+        text += "\nFacts from their CV:\n" + "\n".join(f"- {fact}" for fact in request.facts)
+    if request.topics:
+        text += (
+            "\nTopics to cover, most important first:\n"
+            + "\n".join(f"- {topic}" for topic in request.topics)
+            + "\nWhen you start a new topic, use the first one that was not discussed yet. Mention real "
+            "projects from the CV by name. Never claim something that is not in these notes or the call."
+        )
+    return text
+
+
 def build_messages(request: TurnRequest) -> list[dict]:
     """Turn our conversation into the format the AI model expects."""
     system = f"""You are {request.interviewer.capitalize()}, a warm and professional AI interviewer on a live call.
 
 Interview type: {request.interview_type}
-About the candidate: {request.about or "not given"}
+About the candidate: {request.about or "not given"}{notes(request)}
 
 How you talk:
 - Under 35 words, in short spoken sentences with contractions. Each sentence under 25 words.

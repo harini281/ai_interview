@@ -60,6 +60,27 @@ export function countCorrect(id: string) {
   save(data);
 }
 
+const NOTES_KEY = "ai-interview-coach:notes";
+type Notes = { facts: string[]; topics: string[] };
+
+export function loadNotes(): Notes {
+  try {
+    const { facts, topics } = JSON.parse(localStorage.getItem(NOTES_KEY) ?? "");
+    if (Array.isArray(facts) && Array.isArray(topics)) return { facts, topics };
+  } catch {
+    // Nothing is saved yet.
+  }
+  return { facts: [], topics: [] };
+}
+
+export function saveNotes(notes: Notes) {
+  try {
+    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
+  } catch {
+    // They still work until the page is closed.
+  }
+}
+
 /** The four skills count equally. */
 export function overall(scores: Report["scores"]): number {
   const values = Object.values(scores);

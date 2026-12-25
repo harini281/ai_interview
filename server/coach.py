@@ -48,10 +48,17 @@ class Stronger(BaseModel):
     answer: str
 
 
+class Review(BaseModel):
+    question: str
+    good: str
+    missing: str
+
+
 class Report(BaseModel):
     summary: str
     scores: Scores
     fixes: list[Fix]
+    reviews: list[Review] = Field(default_factory=list)  # one for each interview question
     stronger: Stronger
     exercise: str
 
@@ -74,12 +81,16 @@ Rules:
 answer, at most 20 words. If there are none, return an empty list. Do not invent mistakes.
 - stronger: choose the weakest answer. Write a better spoken answer of about 80 words. Use only facts \
 the candidate gave. Where a detail is missing, write [your example].
+- reviews: one for each real interview question, in order. Leave out the greeting and requests to repeat. \
+question: the question in under 15 words. good: one specific good thing in the answer. missing: one \
+specific thing that would make it stronger. Each under 20 words. Judge only the content, not the grammar.
 - Simple, clear English. No em dashes.
 
 Reply only with JSON in this form:
 {"summary": "two sentences: the main strength, then the main thing to improve",
 "scores": {"grammar": 5, "vocabulary": 5, "clarity": 5, "answers": 5},
 "fixes": [{"said": "", "better": "", "why": "one short rule"}],
+"reviews": [{"question": "", "good": "", "missing": ""}],
 "stronger": {"question": "", "answer": ""},
 "exercise": "one 5 minute speaking exercise for the main weakness"}"""
 
@@ -116,7 +127,7 @@ def ask_coach(messages: list[dict]) -> str:
         response_format={"type": "json_object"},
         reasoning_effort="medium",
         include_reasoning=False,
-        max_completion_tokens=3000,
+        max_completion_tokens=3500,
         temperature=0.2,  # low, so the same answers get nearly the same score
     )
     return result.choices[0].message.content or ""

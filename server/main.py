@@ -1,6 +1,6 @@
 """The web server.
 
-/turn returns the interviewer's reply, /speak the voice, /transcribe your words as text,
+/cv reads a PDF, /plan makes interview notes, /turn returns the interviewer's reply, /speak the voice, /transcribe your words as text,
 and /report the feedback after the call.
 """
 
@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from server import coach, interviewer, speaker, transcriber
+from server import coach, interviewer, planner, speaker, transcriber
 from server.interviewer import MAX_REPEATS, Person, TurnRequest, TurnResponse, greeting
 
 load_dotenv()
@@ -61,6 +61,40 @@ def turn(request: TurnRequest) -> TurnResponse:
     return TurnResponse(reply=reply, question_number=question_number, done=done)
 
 
+async def read_body(request: Request, limit: int, too_big: str) -> bytes:
+    """Read an upload straight into memory. A normal file upload could be saved in a temporary file."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > limit:
+            raise HTTPException(413, too_big)
+    return bytes(data)
+
+
+class CVText(BaseModel):
+    text: str
+
+
+@app.post("/cv")
+async def cv(request: Request) -> CVText:
+    if request.headers.get("content-type") != "application/pdf":
+        raise HTTPException(415, "Choose a PDF file, or paste the text of your CV.")
+    data = await read_body(request, planner.MAX_PDF_BYTES, "This PDF is bigger than 5 MB. Paste the text instead.")
+    try:
+        return CVText(text=await run_in_threadpool(planner.read_pdf, data))
+    except planner.UnreadableCV as error:
+        raise HTTPException(400, str(error))
+
+
+@app.post("/plan")
+def plan(request: planner.PlanRequest) -> planner.Plan:
+    with clear_groq_errors():
+        try:
+            return planner.make_plan(request)
+        except planner.NoGoodPlan:
+            raise HTTPException(502, "The questions could not be prepared. Try again.")
+
+
 @app.post("/report")
 def report(request: coach.ReportRequest) -> coach.Report:
     if coach.count_words(request.answers) < coach.MIN_WORDS:
@@ -100,14 +134,9 @@ async def transcribe(request: Request) -> Transcript:
     if request.headers.get("content-type") != "audio/wav":
         raise HTTPException(415, "The audio must be a WAV file.")
 
-    audio = bytearray()
-    async for chunk in request.stream():
-        audio += chunk
-        if len(audio) > transcriber.MAX_BYTES:
-            raise HTTPException(413, "The recording is too big.")
-
+    audio = await read_body(request, transcriber.MAX_BYTES, "The recording is too big.")
     try:
-        seconds = transcriber.audio_seconds(bytes(audio))
+        seconds = transcriber.audio_seconds(audio)
     except ValueError as error:
         raise HTTPException(400, str(error))
     if seconds > transcriber.MAX_SECONDS:
@@ -117,5 +146,5 @@ async def transcribe(request: Request) -> Transcript:
 
     with clear_groq_errors():
         # The Groq call waits for an answer, so run it where it cannot block other requests.
-        text = await run_in_threadpool(transcriber.ask_whisper, bytes(audio))
+        text = await run_in_threadpool(transcriber.ask_whisper, audio)
     return Transcript(text=text)

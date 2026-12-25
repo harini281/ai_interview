@@ -48,6 +48,8 @@ The tests use a fake AI, so they need no key or microphone.
 
 ## How it works
 
+Before the call you can add your CV as a PDF and a job advert. The server removes emails, phone numbers and links, and the AI turns the rest into short notes. The interviewer uses these notes to ask about your real projects.
+
 1. The browser detects when you start and stop speaking, with [vad-react](https://github.com/ricky0123/vad). After 1.5 seconds of quiet it sends your answer. You can change this time before the call. If your sentence sounds unfinished, for example it ends with "because", Maya waits longer.
 2. `/transcribe` turns the audio into text with Whisper on Groq.
 3. The browser sends the whole conversation to `/turn`. The server keeps no memory. Python counts the real answers and chooses Maya's next job, and the AI model only writes the words.
@@ -63,7 +65,7 @@ Short messages such as "What do you mean?" do not count as answers. Maya explain
 
 Your audio goes through the server to Groq to become text. The app keeps it in memory only and never saves it. An answer can be up to 2 minutes long.
 
-The camera is optional. Your video is only shown on your own screen. It is never recorded or sent, so the interviewer cannot see you. Your scores and mistakes are saved only in your browser.
+The camera is optional. Your video is only shown on your own screen. It is never recorded or sent, so the interviewer cannot see you. Your scores, mistakes and interview notes are saved only in your browser. Your CV is read in memory and never saved.
 
 ## Known limits
 

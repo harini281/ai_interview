@@ -41,6 +41,18 @@ export function ReportCard({ session }: { session: Session }) {
           <p className="lead">{fix.why}</p>
         </div>
       ))}
+      {report.reviews && report.reviews.length > 0 && (
+        <>
+          <h2>Your answers, one by one</h2>
+          {report.reviews.map((review, i) => (
+            <div className="fix" key={i}>
+              <h3>{review.question}</h3>
+              <p><b>Good:</b> {review.good}</p>
+              <p><b>Add next time:</b> {review.missing}</p>
+            </div>
+          ))}
+        </>
+      )}
       <div className="note">
         <h3>A stronger answer to: {report.stronger.question}</h3>
         <p>{report.stronger.answer}</p>
