@@ -2,7 +2,7 @@
 
 Practise job interviews in English with Maya, an AI interviewer.
 
-**Status:** step 2 of 7. You can speak or type a whole interview, from greeting to goodbye.
+**Status:** step 2 of 7. A full interview works like a video call, by voice or typing, from greeting to goodbye.
 
 ## Run it
 
@@ -58,6 +58,8 @@ Short messages such as "What do you mean?" do not count as answers. Maya explain
 ## Privacy
 
 Your audio goes through the server to Groq to become text. The app keeps it in memory only and never saves it. An answer can be up to 2 minutes long.
+
+The camera is optional. Your video is only shown on your own screen. It is never recorded or sent, so Maya cannot see you.
 
 ## Known limits
 

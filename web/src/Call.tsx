@@ -3,7 +3,11 @@ import ortLoader from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import ortWasm from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { getTurn, type Message, type Setup, transcribe, type Turn } from "./api";
+import Icon from "./Icon";
+import Maya, { type Mood } from "./Maya";
+import SelfView from "./SelfView";
 import { speak } from "./speak";
+import type { Camera } from "./useCamera";
 
 const LIMIT_MS = 120_000;
 
@@ -16,11 +20,12 @@ type Recording = { audio: Blob; send: boolean };
 type Props = {
   setup: Setup;
   greeting: Turn;
+  camera: Camera;
   pauseSeconds: number;
   onLeave: () => void;
 };
 
-export default function Call({ setup, greeting, pauseSeconds, onLeave }: Props) {
+export default function Call({ setup, greeting, camera, pauseSeconds, onLeave }: Props) {
   const [lines, setLines] = useState<Line[]>([{ role: "maya", text: greeting.reply }]);
   const [turn, setTurn] = useState(greeting);
   const [draft, setDraft] = useState("");
@@ -36,6 +41,8 @@ export default function Call({ setup, greeting, pauseSeconds, onLeave }: Props) 
   const [ended, setEnded] = useState(false);
   const [micReady, setMicReady] = useState(false);
   const [micBroken, setMicBroken] = useState(false);
+  const [captions, setCaptions] = useState(true);
+  const [seconds, setSeconds] = useState(0);
 
   const left = useRef(false); // true after End call, so late replies are ignored
   const stream = useRef<MediaStream | null>(null);
@@ -114,6 +121,18 @@ export default function Call({ setup, greeting, pauseSeconds, onLeave }: Props) 
   // Turn the microphone off completely when the interview is over.
   useEffect(() => {
     if (over) stream.current?.getTracks().forEach((track) => track.stop());
+  }, [over]);
+
+  // After Maya's goodbye the call closes by itself, so turn the camera off too.
+  const closed = over && !speaking;
+  useEffect(() => {
+    if (closed) camera.stop();
+  }, [closed]);
+
+  useEffect(() => {
+    if (over) return;
+    const timer = setInterval(() => setSeconds((n) => n + 1), 1000);
+    return () => clearInterval(timer);
   }, [over]);
 
   useEffect(() => {
@@ -229,84 +248,137 @@ export default function Call({ setup, greeting, pauseSeconds, onLeave }: Props) 
 
   let status = "Getting the microphone ready";
   if (speaking) status = "Maya is speaking";
-  else if (over) status = "Call ended";
   else if (busy) status = "Maya is thinking";
-  else if (muted) status = "Muted";
+  else if (muted) status = "You are muted";
   else if (typing) status = "Typing, microphone off";
-  else if (listening && vad.listening) status = "Listening";
+  else if (listening && vad.listening) status = "Maya is listening";
+
+  let mood: Mood = "idle";
+  if (speaking) mood = "speaking";
+  else if (busy) mood = "thinking";
+  else if (status === "Maya is listening") mood = "listening";
+
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+  const transcript = (
+    <div className="transcript">
+      {lines.map((line, i) => (
+        <p key={i} className={line.role}>
+          <b>{line.role === "maya" ? "Maya" : "You"}</b>
+          {line.text}
+        </p>
+      ))}
+      <div ref={bottom} />
+    </div>
+  );
+
+  if (closed) {
+    return (
+      <main className="ended">
+        <h1>{turn.done ? "Interview finished" : "You left the call"}</h1>
+        <p className="lead">The call lasted {clock}.</p>
+        <button className="join" onClick={onLeave}>New interview</button>
+        <h2>Transcript</h2>
+        {transcript}
+      </main>
+    );
+  }
 
   return (
-    <main>
+    <main className="meeting">
       <header>
         <h1>Interview with Maya</h1>
-        <span>
-          {over
-            ? "Finished"
-            : turn.question_number === 0
-              ? "Say hello"
-              : `Question ${turn.question_number} of ${setup.total_questions}`}
-        </span>
+        <span>{turn.question_number === 0 ? "Say hello" : `Question ${turn.question_number} of ${setup.total_questions}`}</span>
+        <span className="clock">{clock}</span>
       </header>
 
-      <div className="chat" aria-live="polite">
-        {lines.map((line, i) => (
-          <p key={i} className={line.role}>
-            <b>{line.role === "maya" ? "Maya" : "You"}</b>
-            {line.text}
-          </p>
-        ))}
+      <div className="room">
+        <section className="stage" aria-label="Video call">
+          <Maya mood={mood} />
+          <span className="name">Maya, AI interviewer</span>
+          <p className={`status ${mood}`} role="status">{status}</p>
+
+          <div className={listening && vad.userSpeaking ? "self talking" : "self"}>
+            <SelfView stream={camera.stream} />
+            <span className="name">
+              You
+              {!listening && <Icon name="mic" off />}
+            </span>
+          </div>
+
+          {captions && (
+            <p className="caption" aria-live="polite">
+              {busy && draft ? <><b>You</b>{draft}</> : <><b>Maya</b>{lines[lines.length - 1].text}</>}
+            </p>
+          )}
+        </section>
+
+        {typing && (
+          <aside aria-label="Transcript and typing">
+            {transcript}
+            <form onSubmit={submit}>
+              <label>
+                Your answer
+                <textarea
+                  rows={3}
+                  maxLength={4000}
+                  value={draft}
+                  disabled={busy}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </label>
+              <button className="join" disabled={busy || !draft.trim()}>Send answer</button>
+            </form>
+          </aside>
+        )}
       </div>
 
-      <p className={status === "Listening" ? "status on" : "status"} role="status">{status}</p>
-      {notice && <p className="notice" role="status">{notice}</p>}
-      {error && !over && <p className="error" role="alert">{error}</p>}
+      <div className="messages">
+        {notice && <p role="status">{notice}</p>}
+        {camera.error && <p role="alert">{camera.error}</p>}
+        {error && <p role="alert">{error}</p>}
+        {!typing && draft && !busy && <p>Your words so far: {draft}</p>}
+        {failed && (
+          <button disabled={busy} onClick={() => handleRecording(failed)}>Try recording again</button>
+        )}
+      </div>
 
-      {!over && failed && (
-        <button disabled={busy} onClick={() => handleRecording(failed)}>Try recording again</button>
-      )}
-
-      {!over && !typing && draft && <p className="notice">Your words so far: {draft}</p>}
-      {!over && typing && (
-        <form onSubmit={submit}>
-          <label>
-            Your answer
-            <textarea
-              rows={3}
-              maxLength={4000}
-              value={draft}
-              disabled={busy}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-          </label>
-          <button disabled={busy || !draft.trim()}>Send answer</button>
-        </form>
-      )}
-
-      {over ? (
-        <button onClick={onLeave}>New interview</button>
-      ) : (
-        <div className="controls">
-          <button aria-pressed={muted} disabled={typing} onClick={() => setMuted(!muted)}>
-            {muted ? "Unmute" : "Mute"}
-          </button>
-          <button disabled={busy} onClick={() => say(lines[lines.length - 1].text)}>Repeat</button>
-          {typing ? (
-            <button
-              disabled={busy || micFailed || failed !== null}
-              onClick={() => {
-                setTyping(false);
-                setError("");
-              }}
-            >
-              Use microphone
-            </button>
-          ) : (
-            <button onClick={() => setTyping(true)}>Type instead</button>
-          )}
-          <button className="end" onClick={endCall}>End call</button>
-        </div>
-      )}
-      <div ref={bottom} />
+      <nav className="controls" aria-label="Call controls">
+        <button className={muted ? "off" : ""} disabled={typing} onClick={() => setMuted(!muted)}>
+          <Icon name="mic" off={muted || typing} />
+          {muted ? "Unmute" : "Mute"}
+        </button>
+        <button
+          className={camera.stream ? "" : "off"}
+          onClick={() => (camera.stream ? camera.stop() : camera.start())}
+        >
+          <Icon name="camera" off={!camera.stream} />
+          {camera.stream ? "Stop video" : "Start video"}
+        </button>
+        <button aria-pressed={captions} onClick={() => setCaptions(!captions)}>
+          <Icon name="captions" off={!captions} />
+          Captions
+        </button>
+        <button disabled={busy} onClick={() => say(lines[lines.length - 1].text)}>
+          <Icon name="repeat" />
+          Repeat
+        </button>
+        <button
+          aria-pressed={typing}
+          disabled={typing && (busy || micFailed || failed !== null)}
+          onClick={() => {
+            setTyping(!typing);
+            if (typing) setError("");
+          }}
+        >
+          <Icon name="chat" />
+          {typing ? "Speak" : "Type"}
+        </button>
+        <button className="leave" onClick={endCall}>
+          <Icon name="phone" />
+          Leave
+        </button>
+      </nav>
     </main>
   );
 }
